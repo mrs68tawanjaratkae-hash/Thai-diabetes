@@ -499,7 +499,7 @@ export function AssessmentView({
           {/* Q1: Age */}
           <fieldset className="bg-white border border-slate-200 rounded-xl p-5 space-y-3.5">
             <legend className="text-base font-semibold text-slate-900">
-              1. อายุของคุณ (q1_age)
+              1. อายุของคุณ
             </legend>
             <p className="text-xs text-slate-500">เลือกช่วงอายุปัจจุบันของคุณ</p>
             <div className="space-y-2">
@@ -540,7 +540,7 @@ export function AssessmentView({
           {/* Q2: Gender */}
           <fieldset className="bg-white border border-slate-200 rounded-xl p-5 space-y-3.5">
             <legend className="text-base font-semibold text-slate-900">
-              2. เพศของคุณ (q2_gender)
+              2. เพศของคุณ
             </legend>
             <p className="text-xs text-slate-500">
               ใช้กำหนดค่าน้ำหนักความเสี่ยงและเกณฑ์เส้นรอบเอวในข้อที่ 4
@@ -583,7 +583,7 @@ export function AssessmentView({
           <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3.5">
             <div>
               <h3 className="text-base font-semibold text-slate-900">
-                3. ดัชนีมวลกาย — BMI (q3_bmi)
+                3. ดัชนีมวลกาย — BMI
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
                 กรอกน้ำหนักและส่วนสูงเพื่อให้ระบบคำนวณค่า BMI และคะแนนอัตโนมัติ
@@ -650,7 +650,7 @@ export function AssessmentView({
           {/* Q4: Waist circumference */}
           <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3.5">
             <div>
-              <h3 className="text-base font-semibold text-slate-900">4. เส้นรอบเอว (q4_waist)</h3>
+              <h3 className="text-base font-semibold text-slate-900">4. เส้นรอบเอว</h3>
               <p className="text-xs text-slate-500 mt-0.5">
                 วัดรอบเอวผ่านระดับสะดือ (ชาย ≥ 90 ซม. หรือ หญิง ≥ 80 ซม. ได้ 2 คะแนน)
               </p>
@@ -697,7 +697,7 @@ export function AssessmentView({
           {/* Q5: Hypertension */}
           <fieldset className="bg-white border border-slate-200 rounded-xl p-5 space-y-3.5">
             <legend className="text-base font-semibold text-slate-900">
-              5. ประวัติโรคความดันโลหิตสูง (q5_ht)
+              5. ประวัติโรคความดันโลหิตสูง
             </legend>
             <p className="text-xs text-slate-500">
               เคยได้รับการวินิจฉัยว่าเป็นความดันโลหิตสูง หรือกำลังรับประทานยาลดความดันโลหิต
@@ -739,7 +739,7 @@ export function AssessmentView({
           {/* Q6: Family history */}
           <fieldset className="bg-white border border-slate-200 rounded-xl p-5 space-y-3.5">
             <legend className="text-base font-semibold text-slate-900">
-              6. ประวัติโรคเบาหวานในญาติสายตรง (q6_family)
+              6. ประวัติโรคเบาหวานในญาติสายตรง
             </legend>
             <p className="text-xs text-slate-500">
               บิดา มารดา พี่ หรือน้องร่วมสายโลหิต เคยเป็นโรคเบาหวานหรือไม่

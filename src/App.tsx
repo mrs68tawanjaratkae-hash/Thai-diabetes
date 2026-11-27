@@ -15,7 +15,7 @@ export default function App() {
   const [member, setMember] = useState<MemberProfile | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string; showSheetsAction?: boolean } | null>(null);
 
   const handleAuthSuccess = (
     newToken: string,
@@ -31,8 +31,11 @@ export default function App() {
         ? ' · บันทึกข้อมูลลง Google Sheets แล้ว'
         : ` · ${sync.message}`
       : '';
-    setNotice(`ยินดีต้อนรับ ${newMember.prefix}${newMember.name} ${newMember.lname}${syncMsg}`);
-    setTimeout(() => setNotice(null), 6000);
+    setNotice({
+      text: `ยินดีต้อนรับ ${newMember.prefix}${newMember.name} ${newMember.lname}${syncMsg}`,
+      showSheetsAction: Boolean(sync && !sync.synced),
+    });
+    setTimeout(() => setNotice(null), 8000);
   };
 
   const handleLogout = async () => {
@@ -48,7 +51,7 @@ export default function App() {
     }
     setToken(null);
     setMember(null);
-    setNotice('ออกจากระบบเรียบร้อยแล้ว');
+    setNotice({ text: 'ออกจากระบบเรียบร้อยแล้ว' });
     setTimeout(() => setNotice(null), 4000);
   };
 
@@ -70,16 +73,30 @@ export default function App() {
         {notice && (
           <div
             role="status"
-            className="mb-6 px-4 py-3 rounded-xl bg-teal-50 border border-teal-200 text-teal-900 text-sm flex items-center justify-between gap-4"
+            className="mb-6 px-4 py-3 rounded-xl bg-teal-50 border border-teal-200 text-teal-900 text-sm flex flex-wrap items-center justify-between gap-3"
           >
-            <span>{notice}</span>
-            <button
-              type="button"
-              onClick={() => setNotice(null)}
-              className="text-xs font-medium text-teal-700 hover:text-teal-900 cursor-pointer shrink-0"
-            >
-              ปิด
-            </button>
+            <span>{notice.text}</span>
+            <div className="flex items-center gap-3 shrink-0">
+              {notice.showSheetsAction && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotice(null);
+                    setActiveTab('sheets');
+                  }}
+                  className="px-3 py-1 text-xs font-medium text-teal-900 bg-white border border-teal-300 hover:bg-teal-100 rounded-lg cursor-pointer"
+                >
+                  ตั้งค่า Google Sheets
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setNotice(null)}
+                className="text-xs font-medium text-teal-700 hover:text-teal-900 cursor-pointer"
+              >
+                ปิด
+              </button>
+            </div>
           </div>
         )}
 
@@ -116,7 +133,7 @@ export default function App() {
         )}
       </main>
 
-      <Footer />
+      <Footer onOpenSheetsSetup={() => setActiveTab('sheets')} />
 
       {/* Auth Modal */}
       {showAuthModal && (

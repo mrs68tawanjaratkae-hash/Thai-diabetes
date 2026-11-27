@@ -522,14 +522,15 @@ async function syncRowToGoogleSheets(
       mode,
       synced: false,
       spreadsheetId,
-      message: 'บันทึกข้อมูลลงฐานข้อมูลระบบแล้ว (ยังไม่ได้เชื่อมต่อ Google Sheets Web App URL ในเมนู Google Sheets)',
+      message: 'บันทึกข้อมูลลงระบบแล้ว (ยังไม่ได้เชื่อมต่อ Google Sheets Web App URL — กด "ตั้งค่า Google Sheets" ที่แถบด้านล่างเพื่อเปิดการซิงก์อัตโนมัติ)',
     };
   }
 
   if (mode === 'service_account') {
     try {
       const accessToken = await getServiceAccountAccessToken(process.env.GOOGLE_SERVICE_ACCOUNT_JSON!);
-      await ensureSheetAndHeadersServiceAccount(accessToken, spreadsheetId, sheetName, headers);
+      await ensureSheetAndHeadersServiceAccount(accessToken, spreadsheetId, MEMBER_SHEET_NAME, MEMBER_HEADERS);
+      await ensureSheetAndHeadersServiceAccount(accessToken, spreadsheetId, ASSESSMENT_SHEET_NAME, ASSESSMENT_HEADERS);
       const appendRes = await fetch(
         `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`${sheetName}!A1`)}:append?valueInputOption=USER_ENTERED`,
         {
@@ -570,6 +571,8 @@ async function syncRowToGoogleSheets(
       spreadsheetId,
       sheetName,
       headers,
+      memberHeaders: MEMBER_HEADERS,
+      assessmentHeaders: ASSESSMENT_HEADERS,
       row: rowValues,
     });
     return {
@@ -594,12 +597,35 @@ async function syncRowToGoogleSheets(
 function buildAppsScriptTemplate(spreadsheetId: string): string {
   return `// 1. เปิด Google Sheets แล้วไปที่ ส่วนขยาย (Extensions) > Apps Script
 // 2. ลบโค้ดเดิมทั้งหมดแล้ววางโค้ดนี้ลงไป กดบันทึก (Save)
-// 3. กด Deploy > New deployment > เลือกประเภท Web app
+// 3. (ไม่บังคับ) เลือกฟังก์ชัน setupSheets ด้านบนแล้วกด "เรียกใช้ (Run)" เพื่อสร้างชีตและหัวตารางทันที
+// 4. กด Deploy > New deployment > เลือกประเภท Web app
 //    - Execute as: Me (ตัวคุณเอง)
 //    - Who has access: Anyone (ทุกคน)
-// 4. กด Deploy และคัดลอก Web app URL มาวางในหน้าตั้งค่า Google Sheets ของเว็บนี้ (หรือตั้งใน Vercel Env: GOOGLE_APPS_SCRIPT_URL)
+// 5. นำ Web app URL มาวางในหน้าตั้งค่า Google Sheets ของเว็บ (หรือตั้งใน Vercel Env: GOOGLE_APPS_SCRIPT_URL)
 
 const DEFAULT_SPREADSHEET_ID = '${spreadsheetId}';
+const MEMBER_HEADERS = ['user_id', 'prefix', 'name', 'lname', 'dob', 'email', 'phone'];
+const ASSESSMENT_HEADERS = ['log_id', 'user_id', 'date_time', 'q1_age', 'q2_gender', 'q3_bmi', 'q4_waist', 'q5_ht', 'q6_family', 'total_score', 'result_text'];
+
+function ensureHeaders(sheet, headers) {
+  if (!Array.isArray(headers) || headers.length === 0) return;
+  const lastRow = sheet.getLastRow();
+  if (lastRow === 0) {
+    sheet.appendRow(headers);
+    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
+    return;
+  }
+  const firstRow = sheet.getRange(1, 1, 1, headers.length).getValues()[0];
+  const isRow1Blank = firstRow.every(function (cell) { return String(cell).trim() === ''; });
+  if (isRow1Blank) {
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
+    return;
+  }
+  if (String(firstRow[0]).trim() !== String(headers[0]).trim()) {
+    sheet.insertRowBefore(1);
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
+  }
+}
 
 function getOrCreateSheet(ss, sheetName, headers, renameDefaultIfMember) {
   let sheet = ss.getSheetByName(sheetName);
@@ -612,16 +638,18 @@ function getOrCreateSheet(ss, sheetName, headers, renameDefaultIfMember) {
       sheet = ss.insertSheet(sheetName);
     }
   }
-  if (sheet.getLastRow() === 0 && Array.isArray(headers) && headers.length > 0) {
-    sheet.appendRow(headers);
-  }
+  ensureHeaders(sheet, headers);
   return sheet;
 }
 
+function setupSheets() {
+  const ss = SpreadsheetApp.openById(DEFAULT_SPREADSHEET_ID);
+  getOrCreateSheet(ss, 'member', MEMBER_HEADERS, true);
+  getOrCreateSheet(ss, 'ASSESSMENT_LOG', ASSESSMENT_HEADERS, false);
+}
+
 function appendUniqueByKey(sheet, headers, rows, keyColIndex) {
-  if (sheet.getLastRow() === 0 && Array.isArray(headers)) {
-    sheet.appendRow(headers);
-  }
+  ensureHeaders(sheet, headers);
   const lastRow = sheet.getLastRow();
   const existingKeys = new Set();
   if (lastRow > 1) {
@@ -650,6 +678,12 @@ function readSheetDataRows(ss, sheetName) {
   return sheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
 }
 
+function doGet() {
+  return ContentService
+    .createTextOutput(JSON.stringify({ ok: true, message: 'Thai Diabetes Risk Score Apps Script พร้อมใช้งาน' }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
 function doPost(e) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
@@ -658,12 +692,14 @@ function doPost(e) {
     const payload = JSON.parse(raw);
     const ss = SpreadsheetApp.openById(payload.spreadsheetId || DEFAULT_SPREADSHEET_ID);
     const action = payload.action || 'append';
+    const mHeaders = Array.isArray(payload.memberHeaders) ? payload.memberHeaders : MEMBER_HEADERS;
+    const aHeaders = Array.isArray(payload.assessmentHeaders) ? payload.assessmentHeaders : ASSESSMENT_HEADERS;
 
     if (action === 'init') {
-      getOrCreateSheet(ss, 'member', payload.memberHeaders, true);
-      getOrCreateSheet(ss, 'ASSESSMENT_LOG', payload.assessmentHeaders, false);
+      getOrCreateSheet(ss, 'member', mHeaders, true);
+      getOrCreateSheet(ss, 'ASSESSMENT_LOG', aHeaders, false);
       return ContentService
-        .createTextOutput(JSON.stringify({ ok: true, message: 'เชื่อมต่อและเตรียมชีต member + ASSESSMENT_LOG สำเร็จ' }))
+        .createTextOutput(JSON.stringify({ ok: true, message: 'เชื่อมต่อและสร้างหัวตาราง member + ASSESSMENT_LOG สำเร็จ' }))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
@@ -679,21 +715,26 @@ function doPost(e) {
 
     if (action === 'sync_batch') {
       let addedCount = 0;
+      const mSheet = getOrCreateSheet(ss, 'member', mHeaders, true);
+      const aSheet = getOrCreateSheet(ss, 'ASSESSMENT_LOG', aHeaders, false);
       if (Array.isArray(payload.memberRows) && payload.memberRows.length > 0) {
-        const mSheet = getOrCreateSheet(ss, 'member', payload.memberHeaders, true);
-        addedCount += appendUniqueByKey(mSheet, payload.memberHeaders, payload.memberRows, 0);
+        addedCount += appendUniqueByKey(mSheet, mHeaders, payload.memberRows, 0);
       }
       if (Array.isArray(payload.assessmentRows) && payload.assessmentRows.length > 0) {
-        const aSheet = getOrCreateSheet(ss, 'ASSESSMENT_LOG', payload.assessmentHeaders, false);
-        addedCount += appendUniqueByKey(aSheet, payload.assessmentHeaders, payload.assessmentRows, 0);
+        addedCount += appendUniqueByKey(aSheet, aHeaders, payload.assessmentRows, 0);
       }
       return ContentService
         .createTextOutput(JSON.stringify({ ok: true, added: addedCount }))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
+    // Ensure both sheets & Row-1 headers exist on every write
+    getOrCreateSheet(ss, 'member', mHeaders, true);
+    getOrCreateSheet(ss, 'ASSESSMENT_LOG', aHeaders, false);
+
     const sheetName = payload.sheetName;
-    const sheet = getOrCreateSheet(ss, sheetName, payload.headers, sheetName === 'member');
+    const targetHeaders = sheetName === 'member' ? mHeaders : aHeaders;
+    const sheet = getOrCreateSheet(ss, sheetName, Array.isArray(payload.headers) ? payload.headers : targetHeaders, sheetName === 'member');
     if (Array.isArray(payload.row)) {
       sheet.appendRow(payload.row);
     }
