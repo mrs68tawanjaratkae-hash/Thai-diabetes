@@ -1,0 +1,6 @@
+{
+  "name": "Thai Diabetes Risk Score",
+  "description": "แบบประเมินความเสี่ยงโรคเบาหวานใน 12 ปีข้างหน้า (Thai Diabetes Risk Score 6 ข้อ) อ้างอิงแนวทางเวชปฏิบัติราชวิทยาลัยอายุรแพทย์แห่งประเทศไทยและโรงพยาบาลศิริราช พร้อมระบบสมาชิก แดชบอร์ดสถิติ และการเชื่อมต่อ Google Sheets",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
